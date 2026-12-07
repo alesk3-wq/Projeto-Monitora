@@ -1,8 +1,8 @@
 import { state } from './state.js';
 import { numeroDoPin, numeroDoPinEm, pontosPorTipo, trechosCerca } from './numeracao.js';
 import { limparRefsOrfas, CREDITO_ESRI } from './aerea.js';
-import { BRAND, ICONS, PW, PH, EQUIP_TYPES } from './constants.js';
-import { showToast, fmtDate, typeById, areaCatById, escHtml, alcanceDe, aberturaDe } from './utils.js';
+import { BRAND, ICONS, PW, PH, EQUIP_TYPES, TIPOS_TRACADO } from './constants.js';
+import { showToast, fmtDate, typeById, areaCatById, escHtml, tipoDoTracado, alcanceDe, aberturaDe } from './utils.js';
 import { etqGeom, ETQ_COR } from './tabs/etiquetas.js';
 import { generateCropDataURL } from './tabs/equipamentos.js';
 import { segmentosMuros, poligonoVisao, geomNoMuro } from './visao.js';
@@ -192,7 +192,7 @@ function pinsGlobais(){
   return out;
 }
 // Legenda da página Estrutura: resumo do projeto inteiro, uma linha por tipo
-// (NN = soma de qtd, ordem de EQUIP_TYPES); cercas contam os trechos traçados.
+// (NN = soma de qtd, ordem de EQUIP_TYPES); traçados (cerca, barreira) contam os trechos.
 // Com li (índice da planta) resume só aquela planta — usado na legenda do Mapeamento.
 export function legendaResumo(li=null){
   const daPlanta = pt => li===null || pt.plantaIdx===li;
@@ -200,21 +200,25 @@ export function legendaResumo(li=null){
     tipoId: g.tipo.id,
     qtd: g.pontos.filter(daPlanta).reduce((s,pt)=>s+(parseInt(pt.pin.qtd)||1), 0),
   })).filter(l=>l.qtd>0);
-  const nTrechos = trechosCerca().filter(daPlanta).length;
-  if(nTrechos) out.push({tipoId:'cerca', qtd:nTrechos});
+  TIPOS_TRACADO.forEach(tid=>{
+    const nTrechos = trechosCerca(tid).filter(daPlanta).length;
+    if(nTrechos) out.push({tipoId:tid, qtd:nTrechos});
+  });
   const nMuros = state.plantas.reduce((n,pl,i)=>n + (li===null || i===li ? (pl.muros||[]).length : 0), 0);
   if(nMuros) out.push({tipoId:'muro', qtd:nMuros});
   return out;
 }
 // Legenda de uma vista aérea: só o que está na vista (refs valem pela qtd do original; cenário incluído),
-// por tipo na ordem de EQUIP_TYPES; cercas contam trechos e muros contam peças.
+// por tipo na ordem de EQUIP_TYPES; traçados (cerca, barreira) contam trechos e muros contam peças.
 export function legendaVista(pl){
   const out = EQUIP_TYPES.map(t=>({
     tipoId: t.id,
     qtd: (pl.pins||[]).filter(p=>p.tipoId===t.id).reduce((s,p)=>s+(parseInt(p.qtd)||1), 0),
-  })).filter(l=>l.qtd>0 && l.tipoId!=='cerca' && l.tipoId!=='muro');
-  const nCercas = (pl.cercas||[]).length;
-  if(nCercas) out.push({tipoId:'cerca', qtd:nCercas});
+  })).filter(l=>l.qtd>0 && !TIPOS_TRACADO.includes(l.tipoId) && l.tipoId!=='muro');
+  TIPOS_TRACADO.forEach(tid=>{
+    const n = (pl.cercas||[]).filter(c=>tipoDoTracado(c)===tid).length;
+    if(n) out.push({tipoId:tid, qtd:n});
+  });
   const nMuros = (pl.muros||[]).length;
   if(nMuros) out.push({tipoId:'muro', qtd:nMuros});
   return out;
@@ -413,6 +417,7 @@ export function pageMapeamento(pl, dims, titulo, li){
     return `${cone}${marca}<div style="position:absolute;left:${left}px;top:${top}px;transform:translate(-50%,-50%);width:24px;height:24px;border-radius:50%;background:${t.color};border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;">${ICONS[t.id]}${badge}</div>`;
   }).join('');
   const cercaHtml = (pl.cercas||[]).map(c=>{
+    const cor = typeById(tipoDoTracado(c)).color;
     const segs = [];
     for(let i=0;i<c.pontos.length-1;i++){
       const a = c.pontos[i], b = c.pontos[i+1];
@@ -420,7 +425,7 @@ export function pageMapeamento(pl, dims, titulo, li){
       const x2 = rect.x + (b.x/100)*rect.w, y2 = rect.y + (b.y/100)*rect.h;
       const len = Math.hypot(x2-x1, y2-y1);
       const ang = Math.atan2(y2-y1, x2-x1)*180/Math.PI;
-      segs.push(`<div style="position:absolute;left:${x1}px;top:${y1-2}px;width:${len}px;height:4px;border-radius:2px;background:#EB5757;transform-origin:0 2px;transform:rotate(${ang}deg);"></div>`);
+      segs.push(`<div style="position:absolute;left:${x1}px;top:${y1-2}px;width:${len}px;height:4px;border-radius:2px;background:${cor};transform-origin:0 2px;transform:rotate(${ang}deg);"></div>`);
     }
     return segs.join('');
   }).join('');

@@ -22,6 +22,8 @@ export function fileToDataURL(file){
 }
 
 export function typeById(id){ return EQUIP_TYPES.find(t=>t.id===id) || EQUIP_TYPES[EQUIP_TYPES.length-1]; }
+// Tipo de um traçado de perímetro (planta.cercas[]): sem tipoId (json antigo) = cerca
+export function tipoDoTracado(c){ return (c && c.tipoId) || 'cerca'; }
 // Pin de equipamento (conta, numera, gera ficha) — itens de cenário (portão, poste…) não
 export function ehEquipamento(pin){ return !typeById(pin.tipoId).cenario; }
 

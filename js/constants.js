@@ -17,7 +17,9 @@ export const EQUIP_TYPES = [
   {id:'acesso_ped', label:'Controle de Acesso / Catraca', color:'#56CCF2', cameraLike:false},
   {id:'fechadura', label:'Fechadura Eletrônica', color:'#BB6BD9', cameraLike:false},
   {id:'biometria', label:'Leitor Biométrico / Facial', color:'#219653', cameraLike:false},
-  {id:'cerca', label:'Cerca / Concertina', color:'#EB5757', cameraLike:false},
+  // Traçados de perímetro (tracado:true): desenhados ponto a ponto, gravados em planta.cercas[] com tipoId
+  {id:'cerca', label:'Cerca / Concertina', color:'#EB5757', cameraLike:false, tracado:true},
+  {id:'barreira', label:'Sensor / Barreira Perimetral', color:'#D6336C', cameraLike:false, tracado:true},
   // Itens de cenário (cenario:true): aparecem na planta, no Mapeamento e na legenda, mas não são
   // equipamentos — sem número, ficha, Estrutura gerada nem validação de fotos
   {id:'portao', label:'Portão', color:'#8D6E63', cameraLike:false, cenario:true},
@@ -29,6 +31,9 @@ export const EQUIP_TYPES = [
   {id:'sensor_porta', label:'Sensor de Abertura de Porta', color:'#E60000', cameraLike:false},
   {id:'outro', label:'Outro', color:'#828282', cameraLike:false},
 ];
+
+// Ids dos tipos traçados (cerca, barreira…), na ordem de EQUIP_TYPES
+export const TIPOS_TRACADO = EQUIP_TYPES.filter(t=>t.tracado).map(t=>t.id);
 
 export const AREA_CATS = [
   {id:'area1', label:'Área 1', desc:'Área da Oficina', color:'#2D9CDB'},
@@ -50,6 +55,7 @@ export const ICONS = {
   fechadura: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
   biometria: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a7 7 0 0 0-7 7c0 4 2 6 2 9"/><path d="M12 3a7 7 0 0 1 7 7c0 3-1 4-1 6"/><path d="M9 19c-1-2-2-4-2-7a5 5 0 0 1 10 0c0 1 0 2-.3 3"/><path d="M12 9a3 3 0 0 0-3 3c0 3 1 4 1 6"/></svg>',
   cerca: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="4" x2="4" y2="20"/><line x1="10" y1="4" x2="10" y2="20"/><line x1="16" y1="4" x2="16" y2="20"/><line x1="2" y1="8" x2="20" y2="8"/><line x1="2" y1="14" x2="20" y2="14"/></svg>',
+  barreira: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="4" height="16" rx="0.8"/><rect x="17.5" y="4" width="4" height="16" rx="0.8"/><line x1="6.5" y1="8" x2="17.5" y2="8" stroke-dasharray="2 2"/><line x1="6.5" y1="12" x2="17.5" y2="12" stroke-dasharray="2 2"/><line x1="6.5" y1="16" x2="17.5" y2="16" stroke-dasharray="2 2"/></svg>',
   sensor_porta: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="10" height="18" rx="1"/><circle cx="11.5" cy="12" r="0.8" fill="white" stroke="none"/><rect x="16" y="5" width="2.5" height="5" rx="0.5"/><rect x="20" y="5" width="2" height="5" rx="0.5"/></svg>',
   portao: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="4" x2="3" y2="20"/><line x1="21" y1="4" x2="21" y2="20"/><line x1="3" y1="8" x2="21" y2="8"/><line x1="3" y1="17" x2="21" y2="17"/><path d="M8 8v9M12.5 8v9M17 8v9"/></svg>',
   porta: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17"/><line x1="3" y1="21" x2="21" y2="21"/><circle cx="14.5" cy="12" r="0.9" fill="white" stroke="none"/></svg>',
@@ -80,7 +86,7 @@ export const CATEGORIAS_INSERIR = [
   {label:'Câmeras', tipos:['bullet','dome','ptz','lpr']},
   {label:'Controle de acesso', tipos:['acesso_veic','acesso_ped','fechadura','biometria']},
   {label:'Sistema de alarme', tipos:['sensor_porta']},
-  {label:'Perímetro', tipos:['cerca']},
+  {label:'Perímetro', tipos:['cerca','barreira']},
   {label:'Aberturas', tipos:['portao','porta','janela']},
   {label:'Estruturas', tipos:['muro','poste']},
   {label:'Outros', tipos:['outro']},

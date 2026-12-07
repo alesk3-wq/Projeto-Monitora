@@ -1,6 +1,6 @@
 import { state } from '../state.js';
 import { pontosPorTipo, trechosCerca } from '../numeracao.js';
-import { ICONS } from '../constants.js';
+import { ICONS, TIPOS_TRACADO } from '../constants.js';
 import { typeById, showToast, escHtml } from '../utils.js';
 import { renderContent, switchTab } from '../nav.js';
 
@@ -11,7 +11,7 @@ export function secaoGerada(){ return state.estrutura.find(g=>g.gerado) || null;
 
 const nn = n=>String(n).padStart(2,'0');
 
-// Grupos vivos ({tipoId, titulo, qtd, linhas:[{id, texto, desc}]}): um por tipo de pin presente (ordem de EQUIP_TYPES) + cercas por último.
+// Grupos vivos ({tipoId, titulo, qtd, linhas:[{id, texto, desc}]}): um por tipo de pin presente (ordem de EQUIP_TYPES) + um por tipo traçado (cerca, barreira) por último.
 // Descrições de ids que não existem mais na planta são simplesmente ignoradas.
 export function gruposGerados(){
   const descs = secaoGerada()?.descs || {};
@@ -33,19 +33,21 @@ export function gruposGerados(){
       }),
     };
   });
-  const trechos = trechosCerca();
-  if(trechos.length){
+  TIPOS_TRACADO.forEach(tid=>{
+    const trechos = trechosCerca(tid);
+    if(!trechos.length) return;
+    const tipo = typeById(tid);
     grupos.push({
-      tipoId: 'cerca',
-      titulo: `${nn(trechos.length)}x ${typeById('cerca').label}`,
+      tipoId: tid,
+      titulo: `${nn(trechos.length)}x ${tipo.label}`,
       qtd: trechos.length,
       linhas: trechos.map(t=>({
         id: t.cerca.id,
-        texto: `${prefixo(t.plantaIdx)}Trecho ${t.numero} — ${t.cerca.label||typeById('cerca').label}`,
+        texto: `${prefixo(t.plantaIdx)}Trecho ${t.numero} — ${t.cerca.label||tipo.label}`,
         desc: descs[t.cerca.id] || '',
       })),
     });
-  }
+  });
   return grupos;
 }
 

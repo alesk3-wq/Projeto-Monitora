@@ -2,8 +2,8 @@ import { state, novaPlanta, limparPlanta, temVistaAtiva } from '../state.js';
 import { numeroDoPinEm } from '../numeracao.js';
 import { limparRefsOrfas, refsDaPlanta } from '../aerea.js';
 import { tplAbasVistas, tplVistaImagem, tplMapaAereo, mostrandoMapa, montarMapa, fimTrocaImagem, tplEquipPlanta, tplRefRow, criarRefNoClique, temConteudoVista, FERRAMENTAS_VISTA } from './aerea.js';
-import { EQUIP_TYPES, ICONS, CATEGORIAS_INSERIR } from '../constants.js';
-import { typeById, fileToDataURL, showToast, novoId, alcanceDe, ALCANCE_MIN, ALCANCE_MAX, aberturaDe, fixarAbertura, setorPath, pontoNaDirecao, ABERTURA_MIN, ABERTURA_MAX } from '../utils.js';
+import { EQUIP_TYPES, ICONS, CATEGORIAS_INSERIR, TIPOS_TRACADO } from '../constants.js';
+import { typeById, tipoDoTracado, fileToDataURL, showToast, novoId, alcanceDe, ALCANCE_MIN, ALCANCE_MAX, aberturaDe, fixarAbertura, setorPath, pontoNaDirecao, ABERTURA_MIN, ABERTURA_MAX } from '../utils.js';
 import { renderContent, resetRolagem } from '../nav.js';
 import { tplAreaPalette, tplAreaRows, renderAreas, startAreaDraw, areaDragAtivo, cancelAreaDraw } from './areas.js';
 import { isPdfFile, handlePlantaPdfUpload } from './plantaPdf.js';
@@ -62,9 +62,9 @@ export function tplPlanta(){
         ${tplEscalaStatus()}
         <span class="hint" style="margin:0;">Dê zoom para posicionar com mais precisão; role a área para navegar.</span>
       </div>` : ''}
-      ${pl.selectedTipo==='cerca' && pl.imagem ? `
+      ${TIPOS_TRACADO.includes(pl.selectedTipo) && pl.imagem ? `
       <div class="cerca-bar">
-        <b>Traçado de cerca:</b>
+        <b>Traçado de ${typeById(pl.selectedTipo).label}:</b>
         <span>${tracoAtual ? tracoAtual.length : 0} ponto(s)</span>
         <button class="btn ghost small" onclick="cercaDesfazer()">↩ Desfazer último</button>
         <button class="btn primary small" onclick="cercaConcluir()">✔ Concluir</button>
@@ -88,7 +88,7 @@ export function tplPlanta(){
             <b style="font-size:12px;color:var(--text-mid);width:18px;">${typeById(p.tipoId).cenario ? '' : numeroDoPinEm(pl, pi)}</b>
             <select onchange="state.planta.pins[${pi}].tipoId=this.value; renderContent();">
               ${CATEGORIAS_INSERIR.map(c=>{
-                const ops = c.tipos.filter(id=>((id!=='cerca' && id!=='muro') || p.tipoId===id) && (!pl.aerea || typeById(id).cenario)); // na vista só cenário
+                const ops = c.tipos.filter(id=>((!TIPOS_TRACADO.includes(id) && id!=='muro') || p.tipoId===id) && (!pl.aerea || typeById(id).cenario)); // na vista só cenário
                 return ops.length ? `<optgroup label="${c.label}">${ops.map(id=>`<option value="${id}" ${id===p.tipoId?'selected':''}>${typeById(id).label}</option>`).join('')}</optgroup>` : '';
               }).join('')}
             </select>
@@ -98,14 +98,16 @@ export function tplPlanta(){
             <button class="btn danger small" onclick="removePin(${pi})">✕</button>
           </div>
         `).join('')}
-        ${pl.cercas.map((c,ci)=>`
+        ${pl.cercas.map((c,ci)=>{ const tid = tipoDoTracado(c), t = typeById(tid);
+          const n = pl.cercas.slice(0, ci+1).filter(x=>tipoDoTracado(x)===tid).length; // índice entre os traçados do mesmo tipo
+          return `
           <div class="pinrow">
-            <span class="icon-dot" style="background:#EB5757">${ICONS.cerca}</span>
-            <b style="font-size:12px;color:var(--text-mid);width:24px;">C${ci+1}</b>
+            <span class="icon-dot" style="background:${t.color}">${ICONS[tid]}</span>
+            <b style="font-size:12px;color:var(--text-mid);width:24px;">${PREFIXO_TRACADO[tid]||tid[0].toUpperCase()}${n}</b>
             <input type="text" style="flex:1;min-width:140px;" placeholder="Rótulo (ex: Perímetro norte)" value="${c.label}" oninput="state.planta.cercas[${ci}].label=this.value">
             <span style="font-size:11px;color:var(--text-mid);">${c.pontos.length} pontos</span>
             <button class="btn danger small" onclick="removeCerca(${ci})">✕</button>
-          </div>`).join('')}
+          </div>`; }).join('')}
         ${tplMuroRows()}
         ${tplAreaRows()}
         ${tplEtiquetaRows()}
@@ -117,7 +119,9 @@ export function tplPlanta(){
 let dragState = null;
 let suppressNextClick = false;
 let pinch = null;
-let tracoAtual = null; // [{x,y},...] durante o desenho de uma cerca; null = sem traçado
+let tracoAtual = null; // [{x,y},...] durante o desenho de um traçado (cerca, barreira…); null = sem traçado
+// Prefixo da linha do traçado na lista (C1, C2… / B1, B2…)
+const PREFIXO_TRACADO = {cerca:'C', barreira:'B'};
 
 export function cancelarTraco(){ tracoAtual = null; cancelarTracoMuro(); cancelarEscala(); fimTrocaImagem(); }
 export function selectPlanta(i){
@@ -183,7 +187,7 @@ document.addEventListener('pointerdown', e=>{
   if(m && m.classList.contains('open') && !e.target.closest('.inserir-wrap, .inserir-atual')) m.classList.remove('open');
 });
 export function selectTipo(id){
-  if(state.planta.selectedTipo==='cerca' && id!=='cerca') tracoAtual = null;
+  if(TIPOS_TRACADO.includes(state.planta.selectedTipo) && id!==state.planta.selectedTipo) tracoAtual = null;
   if(state.planta.selectedTipo==='muro' && id!=='muro') cancelarTracoMuro();
   if(state.planta.selectedTipo==='escala' && id!=='escala') cancelarEscala();
   state.planta.selectedTipo = id;
@@ -195,9 +199,11 @@ export function cercaDesfazer(){
 }
 export function cercaConcluir(){
   if(!tracoAtual || tracoAtual.length<2){ tracoAtual = null; renderContent(); return; }
-  state.planta.cercas.push({id:novoId(), label:'Cerca / Concertina', pontos:tracoAtual});
+  const sel = state.planta.selectedTipo;
+  const t = typeById(TIPOS_TRACADO.includes(sel) ? sel : 'cerca');
+  state.planta.cercas.push({id:novoId(), tipoId:t.id, label:t.label, pontos:tracoAtual});
   tracoAtual = null;
-  showToast('Traçado de cerca adicionado.');
+  showToast(`Traçado de ${t.label} adicionado.`);
   renderContent();
 }
 export function cercaCancelar(){ tracoAtual = null; renderContent(); }
@@ -247,13 +253,13 @@ function attachPinchZoom(){
   scroll.addEventListener('touchcancel', ()=>{ pinch = null; });
 }
 
-function cercaSegmentDiv(a, b, wrapW, wrapH){
+function cercaSegmentDiv(a, b, wrapW, wrapH, cor){
   const dx = (b.x-a.x)/100*wrapW, dy = (b.y-a.y)/100*wrapH;
   const lenPct = Math.hypot(dx, dy)/wrapW*100;
   const ang = Math.atan2(dy, dx)*180/Math.PI;
   const d = document.createElement('div');
   d.className = 'cerca-seg';
-  d.style.cssText = `position:absolute;left:${a.x}%;top:calc(${a.y}% - 2px);width:${lenPct}%;height:4px;border-radius:2px;background:#EB5757;transform-origin:0 2px;transform:rotate(${ang}deg);pointer-events:none;z-index:2;`;
+  d.style.cssText = `position:absolute;left:${a.x}%;top:calc(${a.y}% - 2px);width:${lenPct}%;height:4px;border-radius:2px;background:${cor};transform-origin:0 2px;transform:rotate(${ang}deg);pointer-events:none;z-index:2;`;
   return d;
 }
 
@@ -261,22 +267,25 @@ function renderCercas(wrap){
   wrap.querySelectorAll('.cerca-seg, .cerca-vertex').forEach(el=>el.remove());
   const wrapW = wrap.offsetWidth, wrapH = wrap.offsetHeight;
   state.planta.cercas.forEach((c,ci)=>{
-    for(let i=0;i<c.pontos.length-1;i++) wrap.appendChild(cercaSegmentDiv(c.pontos[i], c.pontos[i+1], wrapW, wrapH));
+    const cor = typeById(tipoDoTracado(c)).color;
+    for(let i=0;i<c.pontos.length-1;i++) wrap.appendChild(cercaSegmentDiv(c.pontos[i], c.pontos[i+1], wrapW, wrapH, cor));
     c.pontos.forEach((pt,vi)=>{
       const v = document.createElement('div');
       v.className = 'cerca-vertex';
       v.title = 'Arraste para ajustar o traçado';
-      v.style.cssText = `position:absolute;left:${pt.x}%;top:${pt.y}%;transform:translate(-50%,-50%);background:#fff;border:2.5px solid #EB5757;border-radius:50%;box-shadow:0 1px 3px rgba(0,0,0,.35);cursor:grab;z-index:4;touch-action:none;`;
+      v.style.cssText = `position:absolute;left:${pt.x}%;top:${pt.y}%;transform:translate(-50%,-50%);background:#fff;border:2.5px solid ${cor};border-radius:50%;box-shadow:0 1px 3px rgba(0,0,0,.35);cursor:grab;z-index:4;touch-action:none;`;
       v.onpointerdown = (e)=>startVertexDrag(e, ci, vi);
       wrap.appendChild(v);
     });
   });
   if(tracoAtual && tracoAtual.length){
-    for(let i=0;i<tracoAtual.length-1;i++) wrap.appendChild(cercaSegmentDiv(tracoAtual[i], tracoAtual[i+1], wrapW, wrapH));
+    const sel = state.planta.selectedTipo;
+    const cor = typeById(TIPOS_TRACADO.includes(sel) ? sel : 'cerca').color;
+    for(let i=0;i<tracoAtual.length-1;i++) wrap.appendChild(cercaSegmentDiv(tracoAtual[i], tracoAtual[i+1], wrapW, wrapH, cor));
     tracoAtual.forEach(pt=>{
       const v = document.createElement('div');
       v.className = 'cerca-vertex';
-      v.style.cssText = `position:absolute;left:${pt.x}%;top:${pt.y}%;transform:translate(-50%,-50%);background:#EB5757;border:2.5px solid #fff;border-radius:50%;pointer-events:none;z-index:4;`;
+      v.style.cssText = `position:absolute;left:${pt.x}%;top:${pt.y}%;transform:translate(-50%,-50%);background:${cor};border:2.5px solid #fff;border-radius:50%;pointer-events:none;z-index:4;`;
       wrap.appendChild(v);
     });
   }
@@ -310,7 +319,7 @@ export function afterPlantaRender(){
       }
       if(state.planta.selectedTipo==='muro'){ muroClique(x, y, rect); return; }
       if(state.planta.selectedTipo==='escala'){ escalaClique(x, y); return; }
-      if(state.planta.selectedTipo==='cerca'){
+      if(TIPOS_TRACADO.includes(state.planta.selectedTipo)){
         tracoAtual = tracoAtual || [];
         tracoAtual.push({x, y});
         renderContent();

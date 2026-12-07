@@ -1157,6 +1157,79 @@ try{
       state.plantas = svP; state.plantaAtiva = svA; state.aereaAtiva = svAe;
     }
   }
+  { // Task 2: traçado genérico + Sensor / Barreira Perimetral
+    const Cb = await import('./js/constants.js'), Ub = await import('./js/utils.js'), Nb = await import('./js/numeracao.js');
+    const Eb = await import('./js/tabs/estrutura.js'), PDb = await import('./js/pdf.js'), Sb = await import('./js/state.js'), Pb = await import('./js/persistence.js');
+    const sv = {pl:state.plantas, pa:state.plantaAtiva, ae:state.aereas, aa:state.aereaAtiva, es:state.estrutura};
+    try{
+      assert('barreira: EQUIP_TYPES com cor #D6336C e tracado', Ub.typeById('barreira').label==='Sensor / Barreira Perimetral' && Ub.typeById('barreira').color==='#D6336C' && Ub.typeById('barreira').tracado===true && Ub.typeById('cerca').tracado===true);
+      assert('barreira: TIPOS_TRACADO = cerca, barreira', Cb.TIPOS_TRACADO.join()==='cerca,barreira');
+      assert('barreira: tipoDoTracado sem tipoId = cerca', Ub.tipoDoTracado({})==='cerca' && Ub.tipoDoTracado({tipoId:'barreira'})==='barreira');
+      assert('barreira: ícone próprio', typeof Cb.ICONS.barreira==='string' && Cb.ICONS.barreira.includes('<svg') && Cb.ICONS.barreira!==Cb.ICONS.cerca);
+      assert('barreira: Perímetro = cerca, barreira', Cb.CATEGORIAS_INSERIR.find(c=>c.label==='Perímetro').tipos.join()==='cerca,barreira');
+
+      const cvB = document.createElement('canvas'); cvB.width = 400; cvB.height = 400;
+      const p1 = Sb.novaPlanta('Térreo'); p1.imagem = cvB.toDataURL('image/png');
+      p1.cercas.push({id:'cx1', label:'Cerca antiga', pontos:[{x:1,y:1},{x:9,y:9}]}); // sem tipoId (json antigo)
+      p1.pins.push({id:'bp1', tipoId:'bullet', label:'', qtd:1, x:50, y:50, direcao:0});
+      const p2 = Sb.novaPlanta('Galpão');
+      state.plantas = [p1, p2]; state.plantaAtiva = 0; state.aereas = []; state.aereaAtiva = null; state.estrutura = [];
+      window.switchTab('planta'); await waitImg();
+      const secPer = [...document.querySelectorAll('#menuInserir .inserir-sec')].find(s=>s.querySelector('.inserir-titulo').textContent==='Perímetro');
+      assert('barreira: menu Inserir › Perímetro mostra o item', !!secPer && secPer.textContent.includes('Sensor / Barreira Perimetral') && !!secPer.querySelector(`button[onclick="selectTipo('barreira')"]`));
+      window.selectTipo('barreira'); await waitImg();
+      const bar = document.querySelector('.cerca-bar');
+      assert('barreira: selecionar mostra a barra de traçado', !!bar && bar.textContent.includes('Traçado de Sensor / Barreira Perimetral'));
+      const clicarEm = (fx, fy)=>{ const im = document.getElementById('plantaImg'), r = im.getBoundingClientRect(); im.onclick({clientX:r.left+r.width*fx, clientY:r.top+r.height*fy}); };
+      clicarEm(0.2, 0.2); await waitImg(); clicarEm(0.6, 0.3); await waitImg();
+      assert('barreira: cliques viram vértices (sem pin)', p1.pins.length===1 && document.querySelector('.cerca-bar').textContent.includes('2 ponto(s)'));
+      window.cercaConcluir(); await waitImg();
+      const nova = p1.cercas[1];
+      assert('barreira: concluir grava tipoId barreira', p1.cercas.length===2 && nova.tipoId==='barreira' && nova.label==='Sensor / Barreira Perimetral' && nova.pontos.length===2 && !!nova.id);
+      const segs = [...document.querySelectorAll('.cerca-seg')].map(s=>s.style.background);
+      assert('barreira: segmentos na cor do tipo', segs.length===2 && segs.includes('rgb(235, 87, 87)') && segs.includes('rgb(214, 51, 108)'));
+      const prefixos = [...document.querySelectorAll('.pinrow b')].map(b=>b.textContent.trim());
+      assert('barreira: prefixos C1 e B1 na lista', prefixos.includes('C1') && prefixos.includes('B1'));
+      // barreira na planta 2 (numeração separada, contínua entre plantas)
+      p2.cercas.push({id:'bx2', tipoId:'barreira', label:'Fundos', pontos:[{x:1,y:1},{x:5,y:5}]});
+      const tc = Nb.trechosCerca('cerca'), tb = Nb.trechosCerca('barreira');
+      assert('barreira: trechosCerca por tipo numera separado', tc.map(t=>t.cerca.id+':'+t.numero).join()==='cx1:1' && tb.map(t=>t.cerca.id+':'+t.numero+':'+t.plantaIdx).join()===`${nova.id}:1:0,bx2:2:1`);
+      assert('barreira: trechosCerca() sem argumento = cerca', Nb.trechosCerca().map(t=>t.cerca.id).join()==='cx1');
+      const gg = Eb.gruposGerados();
+      assert('barreira: Estrutura gerada com grupos por traçado após os pins', gg.map(g=>g.titulo).join('|')==='01x Câmera Bullet|01x Cerca / Concertina|02x Sensor / Barreira Perimetral');
+      assert('barreira: linhas "Trecho N — label"', gg[2].linhas.map(l=>l.texto).join('|')==='Térreo — Trecho 1 — Sensor / Barreira Perimetral|Galpão — Trecho 2 — Fundos' && gg[2].tipoId==='barreira');
+      assert('barreira: legendaResumo conta os dois tipos', JSON.stringify(PDb.legendaResumo())===JSON.stringify([{tipoId:'bullet',qtd:1},{tipoId:'cerca',qtd:1},{tipoId:'barreira',qtd:2}]));
+      assert('barreira: legendaResumo por planta', JSON.stringify(PDb.legendaResumo(1))===JSON.stringify([{tipoId:'barreira',qtd:1}]));
+      assert('barreira: legendaVista conta por tipo', JSON.stringify(PDb.legendaVista({pins:[], cercas:[{pontos:[]},{tipoId:'barreira',pontos:[]}], muros:[]}))===JSON.stringify([{tipoId:'cerca',qtd:1},{tipoId:'barreira',qtd:1}]));
+      const hm = PDb.pageMapeamento(p2, {w:400,h:400}, 'M', 1);
+      assert('barreira: segmento no Mapeamento em #D6336C', hm.includes('background:#D6336C') && !hm.includes('background:#EB5757'));
+      const hm1 = PDb.pageMapeamento(p1, {w:400,h:400}, 'M', 0);
+      assert('barreira: cerca antiga continua #EB5757 no Mapeamento', hm1.includes('background:#EB5757') && hm1.includes('background:#D6336C'));
+      // select de pin: barreira não é oferecida (só se for o tipo do próprio pin)
+      window.selectTipo('nenhum'); await waitImg();
+      const selB = [...document.querySelectorAll('.pinrow select')][0];
+      assert('barreira: select de pin sem opção barreira/cerca', !!selB && ![...selB.options].some(o=>o.value==='barreira' || o.value==='cerca'));
+      p1.pins.push({id:'bp2', tipoId:'barreira', label:'', qtd:1, x:5, y:5, direcao:0});
+      window.renderContent(); await waitImg();
+      const selsB = [...document.querySelectorAll('.pinrow select')];
+      assert('barreira: pin com tipo barreira mantém a opção', selsB[selsB.length-1].value==='barreira');
+      p1.pins.pop();
+      // vista aérea: Inserir não oferece barreira
+      window.addAerea(); state.aereas[0].imagem = cvB.toDataURL('image/png'); window.renderContent(); await waitImg();
+      const idsV = [...document.querySelectorAll('#menuInserir button[onclick^="selectTipo"]')].map(b=>b.getAttribute('onclick').match(/'(.+)'/)[1]);
+      assert('barreira: vista aérea não oferece barreira no Inserir', idsV.length>0 && !idsV.includes('barreira') && !idsV.includes('cerca'));
+      // .json antigo: cercas sem tipoId → Estrutura e legenda como antes
+      const nz = Pb.normalizarProjeto({plantas:[{pins:[], cercas:[{id:'o1', label:'Norte', pontos:[{x:1,y:1},{x:2,y:2}]},{label:'Sul', pontos:[{x:1,y:1},{x:2,y:2}]}]}], estrutura:[{gerado:true, descs:{o1:'desc'}}]});
+      assert('barreira: normalizar não grava tipoId em cerca antiga', nz.plantas[0].cercas.every(c=>!('tipoId' in c)));
+      state.plantas = nz.plantas; state.estrutura = nz.estrutura; state.aereas = []; state.aereaAtiva = null; state.plantaAtiva = 0;
+      const ggA = Eb.gruposGerados();
+      assert('barreira: json antigo → Estrutura igual', ggA.length===1 && ggA[0].tipoId==='cerca' && ggA[0].titulo==='02x Cerca / Concertina' && ggA[0].linhas.map(l=>l.texto+'='+l.desc).join('|')==='Trecho 1 — Norte=desc|Trecho 2 — Sul=');
+      assert('barreira: json antigo → legenda igual', JSON.stringify(PDb.legendaResumo())===JSON.stringify([{tipoId:'cerca',qtd:2}]));
+    } finally {
+      state.plantas = sv.pl; state.plantaAtiva = sv.pa; state.aereas = sv.ae; state.aereaAtiva = sv.aa; state.estrutura = sv.es;
+      window.switchTab('planta');
+    }
+  }
 }catch(err){
   out.push('ERRO :: ' + (err && err.stack || err));
 }

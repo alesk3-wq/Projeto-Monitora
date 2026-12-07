@@ -1,6 +1,7 @@
 import { state } from './state.js';
 import { EQUIP_TYPES } from './constants.js';
 import { pinOriginal } from './aerea.js';
+import { tipoDoTracado } from './utils.js';
 
 // Numeração por tipo de equipamento (tipoId), contínua entre plantas:
 // percorre state.plantas na ordem e, dentro de cada planta, a ordem dos pins.
@@ -45,11 +46,11 @@ export function pontosPorTipo(incluirCenario=false){
   return out;
 }
 
-// Traçados de cerca, numeração contínua entre plantas.
-export function trechosCerca(){
+// Traçados de um tipo (cerca, barreira…), numeração própria do tipo, contínua entre plantas.
+export function trechosCerca(tipoId='cerca'){
   const out = [];
   state.plantas.forEach((pl,plantaIdx)=>(pl.cercas||[]).forEach((cerca,cercaIdx)=>{
-    out.push({cerca, plantaIdx, cercaIdx, numero: out.length+1});
+    if(tipoDoTracado(cerca)===tipoId) out.push({cerca, plantaIdx, cercaIdx, numero: out.length+1});
   }));
   return out;
 }
