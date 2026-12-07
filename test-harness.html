@@ -1294,6 +1294,76 @@ try{
       window.switchTab('planta');
     }
   }
+  { // Correções da revisão final: rótulo global do traçado, obs sem "anywhere", confirmações, contagem de traçados
+    const St = await import('./js/state.js'), Cf = await import('./js/constants.js'), PDf = await import('./js/pdf.js'), Vf = await import('./js/validacao.js');
+    const sv = {pl: state.plantas, pa: state.plantaAtiva, ae: state.aereas, aa: state.aereaAtiva, es: state.estrutura};
+    const cf = window.confirm;
+    try{
+      // (1) prefixo no tipo + número global
+      assert('rev-final: prefixo C/B em EQUIP_TYPES', Cf.EQUIP_TYPES.find(t=>t.id==='cerca').prefixo==='C' && Cf.EQUIP_TYPES.find(t=>t.id==='barreira').prefixo==='B');
+      const cvF = document.createElement('canvas'); cvF.width = 200; cvF.height = 200;
+      const imgF = cvF.toDataURL('image/png');
+      const pa = St.novaPlanta('A'); pa.imagem = imgF;
+      pa.cercas.push({id:'fc1', label:'', pontos:[{x:1,y:1},{x:2,y:2}]});
+      pa.cercas.push({id:'fb1', tipoId:'barreira', label:'', pontos:[{x:1,y:1},{x:2,y:2}]});
+      const pb = St.novaPlanta('B'); pb.imagem = imgF;
+      pb.cercas.push({id:'fc2', label:'', pontos:[{x:1,y:1},{x:2,y:2}]});
+      pb.cercas.push({id:'fb2', tipoId:'barreira', label:'', pontos:[{x:1,y:1},{x:2,y:2}]});
+      state.plantas = [pa, pb]; state.plantaAtiva = 0; state.aereas = []; state.aereaAtiva = null; state.estrutura = [];
+      window.switchTab('planta'); window.selectPlanta(1); await waitImg();
+      const rot = [...document.querySelectorAll('.pinrow b')].map(b=>b.textContent.trim()).filter(Boolean);
+      assert('rev-final: lista da 2ª planta mostra número global (C2, B2)', rot.includes('C2') && rot.includes('B2') && !rot.includes('C1') && !rot.includes('B1'));
+      // (2) obs sem overflow-wrap:anywhere
+      const ob = PDf.obsHtml('palavra');
+      assert('rev-final: obsHtml usa break-word (html2canvas não faz anywhere)', ob.includes('overflow-wrap:break-word') && ob.includes('word-break:break-word') && !ob.includes('anywhere'));
+      // (3) confirmações
+      let msgs = [];
+      window.confirm = (m)=>{ msgs.push(m); return false; };
+      pb.pins.push({id:'fp1', tipoId:'bullet', label:'Cam X', qtd:1, x:50, y:50, direcao:0, fotoLocal:'data:image/png;base64,AA=='});
+      pb.pins.push({id:'fp2', tipoId:'bullet', label:'', qtd:1, x:20, y:20, direcao:0});
+      pb.cercas[0].obsCorte = 'nota';
+      window.removePin(0);
+      assert('rev-final: removePin com foto pede confirm e cancelar mantém', msgs.length===1 && msgs[0].includes('Cam X') && msgs[0].includes('fotos/observações') && pb.pins.length===2);
+      msgs = [];
+      window.removePin(1);
+      assert('rev-final: removePin sem foto/obs exclui sem confirm', msgs.length===0 && pb.pins.length===1 && pb.pins[0].id==='fp1');
+      window.removeCerca(0);
+      assert('rev-final: removeCerca com obs pede confirm e cancelar mantém', msgs.length===1 && msgs[0].includes('fotos/observações') && pb.cercas.length===2);
+      msgs = [];
+      window.removeCerca(1);
+      assert('rev-final: removeCerca sem foto/obs exclui sem confirm', msgs.length===0 && pb.cercas.length===1 && pb.cercas[0].id==='fc2');
+      window.confirm = (m)=>{ msgs.push(m); return true; };
+      window.removeCerca(0);
+      assert('rev-final: removeCerca confirmado exclui', msgs.length===1 && pb.cercas.length===0);
+      msgs = [];
+      window.confirm = (m)=>{ msgs.push(m); return false; };
+      pb.cercas.push({id:'fc3', label:'', pontos:[{x:1,y:1},{x:2,y:2}], fotoView:'data:image/png;base64,AA=='});
+      const blobF = await (await fetch(imgF)).blob();
+      const arq = ()=>({target:{files:[new File([blobF], 'p.png', {type:'image/png'})], value:'x'}});
+      await window.handlePlantaUpload(arq());
+      assert('rev-final: trocar imagem com fotos/obs pede UM confirm e cancelar mantém', msgs.length===1 && msgs[0].includes('2 com fotos/observações nas fichas') && !msgs[0].includes('vistas aéreas') && pb.pins.length===1 && pb.cercas.length===1);
+      msgs = [];
+      window.confirm = (m)=>{ msgs.push(m); return true; };
+      await window.handlePlantaUpload(arq());
+      assert('rev-final: trocar imagem confirmada apaga os itens', msgs.length===1 && pb.pins.length===0 && pb.cercas.length===0);
+      msgs = [];
+      await window.handlePlantaUpload(arq());
+      assert('rev-final: planta sem fotos/obs/refs troca sem confirm', msgs.length===0);
+      // (4) traçado com tipoId desconhecido não conta (não gera ficha)
+      window.confirm = cf;
+      const pu = St.novaPlanta('U'); pu.imagem = imgF;
+      pu.cercas.push({id:'fx1', tipoId:'xyz', label:'', pontos:[{x:1,y:1},{x:2,y:2}]});
+      state.plantas = [pu]; state.plantaAtiva = 0;
+      assert('rev-final: validação ignora traçado de tipo desconhecido', !Vf.validarProposta().some(p=>p.campo==='fichas'));
+      window.switchTab('gerar');
+      const stF = [...document.querySelectorAll('.stat .n')].map(e=>e.textContent);
+      assert('rev-final: Gerar — fichas 0/0 com traçado de tipo desconhecido', stF[3]==='0/0');
+    } finally {
+      window.confirm = cf;
+      state.plantas = sv.pl; state.plantaAtiva = sv.pa; state.aereas = sv.ae; state.aereaAtiva = sv.aa; state.estrutura = sv.es;
+      window.switchTab('planta');
+    }
+  }
 }catch(err){
   out.push('ERRO :: ' + (err && err.stack || err));
 }

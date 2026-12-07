@@ -2,13 +2,14 @@ import { state } from '../state.js';
 import { ehEquipamento } from '../utils.js';
 import { validarProposta, CHECKS } from '../validacao.js';
 import { resumoEstrutura } from './estrutura.js';
+import { tracadosGlobais } from './equipamentos.js';
 
 export function tplGerar(){
   const { grupos: totalGrupos, itens: totalItens } = resumoEstrutura();
   const allPins = state.plantas.flatMap(pl=>pl.pins.filter(ehEquipamento));
   const totalPins = allPins.length;
   // fichas = pins de equipamento + traçados (cerca/barreira)
-  const allFichas = [...allPins, ...state.plantas.flatMap(pl=>pl.cercas||[])];
+  const allFichas = [...allPins, ...tracadosGlobais().map(t=>t.cerca)];
   const totalFichas = allFichas.filter(p=>p.fotoLocal && p.fotoView).length;
   const pend = validarProposta();
   const pendPorCampo = {};

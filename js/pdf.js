@@ -462,7 +462,7 @@ export { infoFocoHtml };
 // Observação sob uma imagem da ficha; vazio/só espaços → ''
 export function obsHtml(txt){
   if(!txt || !String(txt).trim()) return '';
-  return `<div data-obs style="margin-top:8px;font-size:14px;line-height:1.4;color:#33415A;white-space:pre-wrap;overflow-wrap:anywhere;">${escHtml(txt)}</div>`;
+  return `<div data-obs style="margin-top:8px;font-size:14px;line-height:1.4;color:#33415A;white-space:pre-wrap;overflow-wrap:break-word;word-break:break-word;">${escHtml(txt)}</div>`;
 }
 // Ficha de um pin ("{Tipo} — Ponto N") ou, com opts.tracado, de um trecho de cerca/barreira
 // ("{Tipo} — Trecho N"; tipo por tipoDoTracado, sem linha de foco). Mesmos campos de foto/obs.

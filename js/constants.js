@@ -18,8 +18,8 @@ export const EQUIP_TYPES = [
   {id:'fechadura', label:'Fechadura Eletrônica', color:'#BB6BD9', cameraLike:false},
   {id:'biometria', label:'Leitor Biométrico / Facial', color:'#219653', cameraLike:false},
   // Traçados de perímetro (tracado:true): desenhados ponto a ponto, gravados em planta.cercas[] com tipoId
-  {id:'cerca', label:'Cerca / Concertina', color:'#EB5757', cameraLike:false, tracado:true},
-  {id:'barreira', label:'Sensor / Barreira Perimetral', color:'#D6336C', cameraLike:false, tracado:true},
+  {id:'cerca', label:'Cerca / Concertina', color:'#EB5757', cameraLike:false, tracado:true, prefixo:'C'},
+  {id:'barreira', label:'Sensor / Barreira Perimetral', color:'#D6336C', cameraLike:false, tracado:true, prefixo:'B'},
   // Itens de cenário (cenario:true): aparecem na planta, no Mapeamento e na legenda, mas não são
   // equipamentos — sem número, ficha, Estrutura gerada nem validação de fotos
   {id:'portao', label:'Portão', color:'#8D6E63', cameraLike:false, cenario:true},

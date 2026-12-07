@@ -1,5 +1,5 @@
 import { state, novaPlanta, limparPlanta, temVistaAtiva } from '../state.js';
-import { numeroDoPinEm } from '../numeracao.js';
+import { numeroDoPinEm, trechosCerca } from '../numeracao.js';
 import { limparRefsOrfas, refsDaPlanta } from '../aerea.js';
 import { tplAbasVistas, tplVistaImagem, tplMapaAereo, mostrandoMapa, montarMapa, fimTrocaImagem, tplEquipPlanta, tplRefRow, criarRefNoClique, temConteudoVista, FERRAMENTAS_VISTA } from './aerea.js';
 import { EQUIP_TYPES, ICONS, CATEGORIAS_INSERIR, TIPOS_TRACADO } from '../constants.js';
@@ -99,11 +99,12 @@ export function tplPlanta(){
           </div>
         `).join('')}
         ${pl.cercas.map((c,ci)=>{ const tid = tipoDoTracado(c), t = typeById(tid);
-          const n = pl.cercas.slice(0, ci+1).filter(x=>tipoDoTracado(x)===tid).length; // índice entre os traçados do mesmo tipo
+          // número global do traçado (contínuo entre plantas, = "Trecho N" da Estrutura e das fichas); fora de state.plantas (vista), índice local
+          const n = trechosCerca(tid).find(x=>x.cerca===c)?.numero ?? pl.cercas.slice(0, ci+1).filter(x=>tipoDoTracado(x)===tid).length;
           return `
           <div class="pinrow">
             <span class="icon-dot" style="background:${t.color}">${ICONS[tid]}</span>
-            <b style="font-size:12px;color:var(--text-mid);width:24px;">${PREFIXO_TRACADO[tid]||tid[0].toUpperCase()}${n}</b>
+            <b style="font-size:12px;color:var(--text-mid);width:24px;">${t.prefixo||tid[0].toUpperCase()}${n}</b>
             <input type="text" style="flex:1;min-width:140px;" placeholder="Rótulo (ex: Perímetro norte)" value="${c.label}" oninput="state.planta.cercas[${ci}].label=this.value">
             <span style="font-size:11px;color:var(--text-mid);">${c.pontos.length} pontos</span>
             <button class="btn danger small" onclick="removeCerca(${ci})">✕</button>
@@ -120,8 +121,6 @@ let dragState = null;
 let suppressNextClick = false;
 let pinch = null;
 let tracoAtual = null; // [{x,y},...] durante o desenho de um traçado (cerca, barreira…); null = sem traçado
-// Prefixo da linha do traçado na lista (C1, C2… / B1, B2…)
-const PREFIXO_TRACADO = {cerca:'C', barreira:'B'};
 
 export function cancelarTraco(){ tracoAtual = null; cancelarTracoMuro(); cancelarEscala(); fimTrocaImagem(); }
 export function selectPlanta(i){
@@ -207,7 +206,11 @@ export function cercaConcluir(){
   renderContent();
 }
 export function cercaCancelar(){ tracoAtual = null; renderContent(); }
-export function removeCerca(ci){ state.planta.cercas.splice(ci,1); renderContent(); }
+export function removeCerca(ci){
+  const c = state.planta.cercas[ci];
+  if(temDadosFicha(c) && !confirm(`Excluir o traçado "${c.label||typeById(tipoDoTracado(c)).label}" e as fotos/observações da ficha?`)) return;
+  state.planta.cercas.splice(ci,1); renderContent();
+}
 
 function touchDist(e){
   const dx = e.touches[0].clientX - e.touches[1].clientX;
@@ -745,13 +748,29 @@ export function liveUpdateAbertura(pi, lado, deg){
 // Comprimento padrão do foco no editor (px); o alcance (Bullet/Dome) multiplica.
 const CONE_L0 = 55, PTZ_R = 55;
 
-export function removePin(pi){ state.planta.pins.splice(pi,1); renderContent(); }
+// Item (pin ou traçado) com foto ou observação na ficha — excluir/trocar a imagem pede confirmação
+export function temDadosFicha(it){
+  return !!it && ['fotoLocal','fotoView','obsCorte','obsLocal','obsView'].some(k=>it[k] && String(it[k]).trim());
+}
+export function removePin(pi){
+  const p = state.planta.pins[pi];
+  if(!p?.ref && temDadosFicha(p) && !confirm(`Excluir "${p.label||typeById(p.tipoId).label}" e as fotos/observações da ficha?`)) return;
+  state.planta.pins.splice(pi,1); renderContent();
+}
 
 export async function handlePlantaUpload(e){
   const f = e.target.files[0]; if(!f) return;
   if(state.planta.aerea && temConteudoVista(state.planta) && !confirm('Trocar a imagem apaga o que está posicionado nesta vista (muros ficam). Continuar?')){ e.target.value=''; return; }
-  const nRefs = state.planta.aerea ? 0 : refsDaPlanta(state.planta);
-  if(nRefs && !confirm(`Trocar a imagem apaga os equipamentos desta planta, e ${nRefs} equipamento(s) colocados em vistas aéreas também saem. Continuar?`)){ e.target.value=''; return; }
+  if(!state.planta.aerea){
+    const nRefs = refsDaPlanta(state.planta);
+    const nFicha = state.planta.pins.filter(temDadosFicha).length + (state.planta.cercas||[]).filter(temDadosFicha).length;
+    if(nRefs || nFicha){
+      const partes = [];
+      if(nFicha) partes.push(`${nFicha} com fotos/observações nas fichas`);
+      if(nRefs) partes.push(`${nRefs} equipamento(s) colocados em vistas aéreas`);
+      if(!confirm(`Trocar a imagem apaga os itens desta planta, inclusive ${partes.join(' e ')}. Continuar?`)){ e.target.value=''; return; }
+    }
+  }
   if(isPdfFile(f)){ await handlePlantaPdfUpload(f); e.target.value=''; return; }
   state.planta.imagem = await fileToDataURL(f);
   limparPlanta(state.planta);
