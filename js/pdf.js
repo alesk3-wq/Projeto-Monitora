@@ -4,7 +4,7 @@ import { limparRefsOrfas, CREDITO_ESRI } from './aerea.js';
 import { BRAND, ICONS, PW, PH, EQUIP_TYPES, TIPOS_TRACADO } from './constants.js';
 import { showToast, fmtDate, typeById, areaCatById, escHtml, tipoDoTracado, alcanceDe, aberturaDe } from './utils.js';
 import { etqGeom, ETQ_COR } from './tabs/etiquetas.js';
-import { generateCropDataURL } from './tabs/equipamentos.js';
+import { generateCropDataURL, generateCropTracadoURL, tracadosGlobais } from './tabs/equipamentos.js';
 import { segmentosMuros, poligonoVisao, geomNoMuro } from './visao.js';
 import { gruposGerados, secaoGerada } from './tabs/estrutura.js';
 import { exportarProjeto } from './persistence.js';
@@ -464,11 +464,14 @@ export function obsHtml(txt){
   if(!txt || !String(txt).trim()) return '';
   return `<div data-obs style="margin-top:8px;font-size:14px;line-height:1.4;color:#33415A;white-space:pre-wrap;overflow-wrap:anywhere;">${escHtml(txt)}</div>`;
 }
-export function pageEquipamento(pin, numero, cropUrl, pl=null){
-  const t = typeById(pin.tipoId);
+// Ficha de um pin ("{Tipo} — Ponto N") ou, com opts.tracado, de um trecho de cerca/barreira
+// ("{Tipo} — Trecho N"; tipo por tipoDoTracado, sem linha de foco). Mesmos campos de foto/obs.
+export function pageEquipamento(pin, numero, cropUrl, pl=null, opts={}){
+  const t = typeById(opts.tracado ? tipoDoTracado(pin) : pin.tipoId);
+  const rotuloNum = opts.tracado ? 'Trecho' : 'Ponto';
   const boxStyle = 'width:100%;height:290px;object-fit:cover;border-radius:8px;border:1px solid #E3E8EF;background:#F4F6F9;';
   const placeholder = (txt)=>`<div style="${boxStyle}display:flex;align-items:center;justify-content:center;color:#9AA7BA;font-size:15px;">${txt}</div>`;
-  const legendaItem = legendaFicha(pin) + infoFocoHtml(pin, pl);
+  const legendaItem = legendaFicha(pin) + (opts.tracado ? '' : infoFocoHtml(pin, pl));
   const rotulo = (txt)=>`<div style="font-weight:800;color:${BRAND.cor};font-size:15px;margin-bottom:8px;text-transform:uppercase;letter-spacing:.4px;">${txt}</div>`;
   // Fotos não anexadas não geram quadro vazio. Sem nenhuma foto, o recorte da planta cresce e fica
   // centralizado (700×490, proporção do recorte 500×350); com uma foto, as colunas mantêm a largura
@@ -496,7 +499,7 @@ export function pageEquipamento(pin, numero, cropUrl, pl=null){
         ${obsHtml(pin.obsView)}
       </div>`);
   return pageShell(`
-    ${pageHeader('04', `${t.label} — Ponto ${numero}` + (pin.label && pin.label!==t.label ? ' — '+escHtml(pin.label) : ''), true)}
+    ${pageHeader('04', `${t.label} — ${rotuloNum} ${numero}` + (pin.label && pin.label!==t.label ? ' — '+escHtml(pin.label) : ''), true)}
     <div style="position:absolute;top:170px;left:64px;right:64px;bottom:70px;display:flex;gap:24px;justify-content:${soCorte?'center':'flex-start'};">
       ${colunas.join('')}
     </div>
@@ -564,6 +567,24 @@ export async function paginasMapeamento(){
   return [...mapPages, ...vistas];
 }
 
+// Fichas do PDF, na ordem: pins (ordem da Estrutura), depois traçados (cerca, barreira; por número)
+export function fichasGlobais(){
+  return [
+    ...pinsGlobais().map(g=>({item:g.p, pl:g.pl, li:g.li, numero:g.numero, tracado:false})),
+    ...tracadosGlobais().map(t=>({item:t.cerca, pl:state.plantas[t.plantaIdx], li:t.plantaIdx, numero:t.numero, tracado:true})),
+  ];
+}
+
+// HTML das páginas de ficha (recortes gerados em sequência)
+export async function paginasFichas(){
+  const out = [];
+  for(const f of fichasGlobais()){
+    const crop = f.tracado ? await generateCropTracadoURL(f.item, f.pl) : await generateCropDataURL(f.item, f.pl);
+    out.push(pageEquipamento(f.item, f.numero, crop, f.pl, {tracado:f.tracado}));
+  }
+  return out;
+}
+
 export async function gerarPDF(){
   showToast('Gerando PDF…');
   await carregarFontesPdf();
@@ -571,13 +592,11 @@ export async function gerarPDF(){
   const root = document.getElementById('pdf-render-root');
   root.innerHTML = '';
   limparRefsOrfas();
-  const gp = pinsGlobais();
-  const equipCrops = [];
-  for(const g of gp){ equipCrops.push(await generateCropDataURL(g.p, g.pl)); }
+  const fichas = await paginasFichas();
   const mapPages = await paginasMapeamento();
   const pages = [
     pageCapa(), pageSumario(), pageObjetivo(), ...mapPages, pageEstrutura(),
-    ...gp.map((g,i)=>pageEquipamento(g.p, g.numero, equipCrops[i], g.pl)),
+    ...fichas,
     pagePremissas(), pageEncerramento()
   ];
   const { jsPDF } = window.jspdf;

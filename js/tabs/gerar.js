@@ -7,7 +7,9 @@ export function tplGerar(){
   const { grupos: totalGrupos, itens: totalItens } = resumoEstrutura();
   const allPins = state.plantas.flatMap(pl=>pl.pins.filter(ehEquipamento));
   const totalPins = allPins.length;
-  const totalFichas = allPins.filter(p=>p.fotoLocal && p.fotoView).length;
+  // fichas = pins de equipamento + traçados (cerca/barreira)
+  const allFichas = [...allPins, ...state.plantas.flatMap(pl=>pl.cercas||[])];
+  const totalFichas = allFichas.filter(p=>p.fotoLocal && p.fotoView).length;
   const pend = validarProposta();
   const pendPorCampo = {};
   pend.forEach(p=>{ (pendPorCampo[p.campo] = pendPorCampo[p.campo]||[]).push(p.msg); });
@@ -24,7 +26,7 @@ export function tplGerar(){
       <div class="stat"><div class="n">${totalGrupos}</div><div class="l">Grupos de equipamento</div></div>
       <div class="stat"><div class="n">${totalItens}</div><div class="l">Itens quantificados</div></div>
       <div class="stat"><div class="n">${totalPins}</div><div class="l">Pontos na planta</div></div>
-      <div class="stat"><div class="n">${totalFichas}/${totalPins}</div><div class="l">Fichas completas</div></div>
+      <div class="stat"><div class="n">${totalFichas}/${allFichas.length}</div><div class="l">Fichas completas</div></div>
     </div>
     <div class="card">
       <div style="font-weight:700;margin-bottom:8px;">Checklist da proposta</div>

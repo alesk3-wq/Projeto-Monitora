@@ -1230,6 +1230,70 @@ try{
       window.switchTab('planta');
     }
   }
+  { // Task 3: fichas para traçados (cerca e barreira)
+    const EQt = await import('./js/tabs/equipamentos.js'), PDt = await import('./js/pdf.js'), St = await import('./js/state.js');
+    const Vt = await import('./js/validacao.js');
+    const sv = {pl:state.plantas, pa:state.plantaAtiva, ae:state.aereas, aa:state.aereaAtiva, es:state.estrutura};
+    const host = document.createElement('div');
+    try{
+      const cvT = document.createElement('canvas'); cvT.width = 1000; cvT.height = 600;
+      const pT = St.novaPlanta('Térreo'); pT.imagem = cvT.toDataURL('image/png');
+      pT.pins.push({id:'tp1', tipoId:'bullet', label:'', qtd:1, x:50, y:50, direcao:0, fotoLocal:'data:image/png;base64,AA==', fotoView:'data:image/png;base64,AA=='});
+      pT.cercas.push({id:'tc1', label:'Cerca / Concertina', pontos:[{x:5,y:50},{x:95,y:50}]}); // sem tipoId
+      pT.cercas.push({id:'tb1', tipoId:'barreira', label:'Fundos', pontos:[{x:10,y:10},{x:30,y:20}]});
+      state.plantas = [pT]; state.plantaAtiva = 0; state.aereas = []; state.aereaAtiva = null;
+      state.estrutura = [{gerado:true, descs:{tb1:'Feixe nos fundos'}}];
+      host.innerHTML = EQt.tplEquipamentos(); document.body.appendChild(host);
+      const txt = host.textContent;
+      assert('fichas traçado: card Cerca / Concertina — Trecho 1', txt.includes('Cerca / Concertina — Trecho 1'));
+      assert('fichas traçado: card Sensor / Barreira Perimetral — Trecho 1', txt.includes('Sensor / Barreira Perimetral — Trecho 1'));
+      assert('fichas traçado: depois das fichas dos pins', txt.indexOf('Ponto 1') < txt.indexOf('Cerca / Concertina — Trecho 1') && txt.indexOf('Cerca / Concertina — Trecho 1') < txt.indexOf('Sensor / Barreira Perimetral — Trecho 1'));
+      assert('fichas traçado: 3 observações por traçado', ['obsCorte','obsLocal','obsView'].every(c=>!!document.getElementById('obs-t-0-1-'+c)));
+      window.setObsFicha('t:0:1', 'obsCorte', 'olhar o feixe');
+      assert('fichas traçado: setObsFicha grava no traçado', pT.cercas[1].obsCorte==='olhar o feixe');
+      assert('fichas traçado: slider e preview próprios', !!document.getElementById('cropSlider-t-0-1') && !!document.getElementById('cropPreview-t-0-1'));
+      host.remove();
+      // upload: chave do traçado
+      const fakeFile = new File([new Uint8Array([137,80,78,71])], 'a.png', {type:'image/png'});
+      await window.handleFotoFicha({target:{files:[fakeFile]}}, 't:0:1', 'fotoLocal');
+      assert('fichas traçado: upload grava fotoLocal no traçado', typeof pT.cercas[1].fotoLocal==='string' && pT.cercas[1].fotoLocal.startsWith('data:'));
+      // assinatura antiga continua funcionando
+      await window.handleEquipPhoto({target:{files:[fakeFile]}}, 0, 0, 'obsTmp');
+      assert('fichas traçado: handleEquipPhoto(event, li, pi, field) continua no pin', typeof pT.pins[0].obsTmp==='string');
+      delete pT.pins[0].obsTmp;
+      // recorte
+      const fr = EQt.fracRecorteTracado(pT.cercas[0], 1000, 600);
+      assert('fichas traçado: fração cobre o traçado (≥0.9, ≤1)', fr >= 0.9 && fr <= 1);
+      assert('fichas traçado: fração usa o mínimo default/cropFrac', EQt.fracRecorteTracado({pontos:[{x:50,y:50},{x:51,y:50}]}, 1000, 600) === 0.5);
+      assert('fichas traçado: cropFrac explícito respeitado quando maior', EQt.fracRecorteTracado({cropFrac:0.6, pontos:[{x:50,y:50},{x:51,y:50}]}, 1000, 600) === 0.6);
+      const urlT = await EQt.generateCropTracadoURL(pT.cercas[0], pT);
+      const dimsT = urlT ? await new Promise(r=>{ const im = new Image(); im.onload = ()=>r(im.naturalWidth+'x'+im.naturalHeight); im.onerror = ()=>r('erro'); im.src = urlT; }) : null;
+      assert('fichas traçado: generateCropTracadoURL → dataURL 500×350', dimsT==='500x350');
+      const urlB = await EQt.generateCropTracadoURL(pT.cercas[1], pT);
+      assert('fichas traçado: recorte desenha o traçado (difere entre traçados)', !!urlB && urlB !== urlT);
+      // PDF
+      const pg = PDt.pageEquipamento(pT.cercas[1], 1, null, pT, {tracado:true});
+      assert('fichas traçado: pageEquipamento título com Trecho 1', pg.includes('Sensor / Barreira Perimetral — Trecho 1') && !pg.includes('Ponto 1'));
+      assert('fichas traçado: legenda da Estrutura pelo id', pg.includes('Feixe nos fundos') && PDt.legendaFicha(pT.cercas[1]).includes('Trecho 1'));
+      assert('fichas traçado: observação no PDF', pg.includes('olhar o feixe'));
+      const pgC = PDt.pageEquipamento(pT.cercas[0], 1, null, pT, {tracado:true});
+      assert('fichas traçado: cerca antiga sem tipoId → Cerca / Concertina — Trecho 1', pgC.includes('Cerca / Concertina — Trecho 1'));
+      const fg = PDt.fichasGlobais();
+      assert('fichas traçado: lista do PDF = pins, depois cerca, depois barreira', fg.map(f=>(f.tracado?'t:':'p:')+f.item.id+':'+f.numero).join()==='p:tp1:1,t:tc1:1,t:tb1:1');
+      const paginas = await PDt.paginasFichas();
+      assert('fichas traçado: paginasFichas gera 3 páginas com Trecho no fim', paginas.length===3 && paginas[0].includes('Ponto 1') && paginas[1].includes('Cerca / Concertina — Trecho 1') && paginas[2].includes('Sensor / Barreira Perimetral — Trecho 1'));
+      // validação e Gerar
+      const pendT = Vt.validarProposta().find(p=>p.campo==='fichas');
+      assert('fichas traçado: validação acusa traçado sem foto', !!pendT && pendT.msg.startsWith('2 equipamento(s)/trecho(s)'));
+      window.switchTab('gerar');
+      const statsT = [...document.querySelectorAll('.stat .n')].map(e=>e.textContent);
+      assert('fichas traçado: Gerar — pontos só pins, fichas X/Y com traçados', statsT[2]==='1' && statsT[3]==='1/3');
+    } finally {
+      host.remove();
+      state.plantas = sv.pl; state.plantaAtiva = sv.pa; state.aereas = sv.ae; state.aereaAtiva = sv.aa; state.estrutura = sv.es;
+      window.switchTab('planta');
+    }
+  }
 }catch(err){
   out.push('ERRO :: ' + (err && err.stack || err));
 }
