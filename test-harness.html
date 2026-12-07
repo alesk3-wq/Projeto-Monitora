@@ -1128,6 +1128,35 @@ try{
     state.plantas = sv.pl; state.plantaAtiva = sv.pa; state.aereas = sv.ae; state.aereaAtiva = sv.aa;
     window.renderContent();
   }
+  { // Task 1: observações por imagem nas fichas
+    const EQ = await import('./js/tabs/equipamentos.js'), PDo = await import('./js/pdf.js');
+    const svP = state.plantas, svA = state.plantaAtiva, svAe = state.aereaAtiva;
+    const host = document.createElement('div');
+    try{
+      state.plantas = [{nome:'T', imagem:null, selectedTipo:'nenhum', zoom:100, pins:[{id:'obsp1', tipoId:'bullet', label:'', qtd:1, x:10, y:10, direcao:0}], cercas:[], areas:[], etiquetas:[], muros:[]}];
+      state.plantaAtiva = 0; state.aereaAtiva = null;
+      host.innerHTML = EQ.tplEquipamentos(); document.body.appendChild(host);
+      ['obsCorte','obsLocal','obsView'].forEach(c=> assert('obs: textarea #obs-p-0-0-'+c+' existe', !!document.getElementById('obs-p-0-0-'+c)));
+      const ta = document.getElementById('obs-p-0-0-obsLocal'); ta.focus();
+      window.setObsFicha('p:0:0', 'obsLocal', 'a<b "c"\nd');
+      assert('obs: setObsFicha grava no pin', state.plantas[0].pins[0].obsLocal === 'a<b "c"\nd');
+      assert('obs: setObsFicha não re-renderiza (foco mantido)', document.activeElement === ta && document.getElementById('obs-p-0-0-obsLocal') === ta);
+      const pin = state.plantas[0].pins[0];
+      const base = PDo.pageEquipamento({tipoId:'bullet', label:'x', qtd:1}, 1, null);
+      assert('obs: pin sem obs não gera data-obs', !base.includes('data-obs'));
+      const h1 = PDo.pageEquipamento({tipoId:'bullet', label:'x', qtd:1, obsCorte:'x<y'}, 1, null);
+      assert('obs: obsCorte escapada no PDF', h1.includes('data-obs') && h1.includes('x&lt;y'));
+      const h2 = PDo.pageEquipamento({tipoId:'bullet', label:'x', qtd:1, obsView:'SEGREDO'}, 1, null);
+      assert('obs: obsView sem fotoView não aparece', !h2.includes('SEGREDO'));
+      const h3 = PDo.pageEquipamento({tipoId:'bullet', label:'x', qtd:1, fotoView:'data:image/png;base64,AA==', obsView:'SEGREDO'}, 1, null);
+      assert('obs: obsView com fotoView aparece', h3.includes('SEGREDO'));
+      const h4 = PDo.pageEquipamento({tipoId:'bullet', label:'x', qtd:1, obsCorte:'   '}, 1, null);
+      assert('obs: obs só com espaços não gera div', !h4.includes('data-obs'));
+    } finally {
+      host.remove();
+      state.plantas = svP; state.plantaAtiva = svA; state.aereaAtiva = svAe;
+    }
+  }
 }catch(err){
   out.push('ERRO :: ' + (err && err.stack || err));
 }

@@ -1,10 +1,28 @@
 import { state } from '../state.js';
 import { pontosPorTipo } from '../numeracao.js';
 import { ICONS } from '../constants.js';
-import { typeById, fileToDataURL, defaultCropFrac, alcanceDe, aberturaDe, ehEquipamento } from '../utils.js';
+import { typeById, fileToDataURL, defaultCropFrac, escHtml, alcanceDe, aberturaDe, ehEquipamento } from '../utils.js';
 import { renderContent } from '../nav.js';
 import { segmentosMuros, poligonoVisao } from '../visao.js';
 import { infoFocoHtml, temEscala, alcanceMDe, cegoDoPin, COR_CEGO } from '../escala.js';
+
+// Textarea de observação de uma imagem da ficha (grava por oninput, sem re-render)
+function obsTextarea(chave, id, campo, valor){
+  return `<textarea id="${id}" rows="2" placeholder="Observação (opcional)" style="width:100%;margin-top:8px;box-sizing:border-box;" oninput="setObsFicha('${chave}','${campo}',this.value)">${escHtml(valor||'')}</textarea>`;
+}
+
+// 'p:li:pi' → objeto da ficha (pin). A Task 3 estende para traçados 't:li:ci'.
+function itemDaFicha(chave){
+  const [k, li, i] = String(chave).split(':');
+  const pl = state.plantas[+li];
+  if(k === 'p') return pl?.pins[+i] || null;
+  return null;
+}
+
+export function setObsFicha(chave, campo, valor){
+  const it = itemDaFicha(chave);
+  if(it) it[campo] = valor;
+}
 
 export function tplEquipamentos(){
   const multi = state.plantas.length > 1;
@@ -30,16 +48,19 @@ export function tplEquipamentos(){
               value="${Math.round((p.cropFrac||0.28)*100)}"
               onchange="setCropFrac(${li}, ${pi}, this.value)" style="width:100%;">
             ${infoFocoHtml(p, pl)}
+            ${obsTextarea('p:'+li+':'+pi, `obs-p-${li}-${pi}-obsCorte`, 'obsCorte', p.obsCorte)}
           </div>
           <div>
             <label>Foto do local de instalação</label>
             <input type="file" accept="image/*" onchange="handleEquipPhoto(event, ${li}, ${pi}, 'fotoLocal')" style="margin-bottom:8px;">
             ${p.fotoLocal ? `<img src="${p.fotoLocal}" style="width:100%;height:110px;object-fit:cover;border-radius:8px;">` : ''}
+            ${obsTextarea('p:'+li+':'+pi, `obs-p-${li}-${pi}-obsLocal`, 'obsLocal', p.obsLocal)}
           </div>
           <div>
             <label>Foto do que o equipamento vai visualizar</label>
             <input type="file" accept="image/*" onchange="handleEquipPhoto(event, ${li}, ${pi}, 'fotoView')" style="margin-bottom:8px;">
             ${p.fotoView ? `<img src="${p.fotoView}" style="width:100%;height:110px;object-fit:cover;border-radius:8px;">` : ''}
+            ${obsTextarea('p:'+li+':'+pi, `obs-p-${li}-${pi}-obsView`, 'obsView', p.obsView)}
           </div>
         </div>
       </div>

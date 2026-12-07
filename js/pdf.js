@@ -454,6 +454,11 @@ export function legendaFicha(pin){
   return `<div style="margin-top:10px;font-size:15px;line-height:1.5;color:#33415A;${TEXTO_JUST}"><b style="color:${BRAND.cor};">${escHtml(l.texto)}</b>${l.desc ? '<br>'+escHtml(l.desc) : ''}</div>`;
 }
 export { infoFocoHtml };
+// Observação sob uma imagem da ficha; vazio/só espaços → ''
+export function obsHtml(txt){
+  if(!txt || !String(txt).trim()) return '';
+  return `<div data-obs style="margin-top:8px;font-size:14px;line-height:1.4;color:#33415A;white-space:pre-wrap;overflow-wrap:anywhere;">${escHtml(txt)}</div>`;
+}
 export function pageEquipamento(pin, numero, cropUrl, pl=null){
   const t = typeById(pin.tipoId);
   const boxStyle = 'width:100%;height:290px;object-fit:cover;border-radius:8px;border:1px solid #E3E8EF;background:#F4F6F9;';
@@ -471,16 +476,19 @@ export function pageEquipamento(pin, numero, cropUrl, pl=null){
         ${rotulo('Localização na Planta')}
         ${cropUrl ? `<img src="${cropUrl}" style="${corteStyle}">` : `<div style="${corteStyle}display:flex;align-items:center;justify-content:center;color:#9AA7BA;font-size:15px;">Planta não anexada</div>`}
         ${legendaItem}
+        ${obsHtml(pin.obsCorte)}
       </div>`];
   if(pin.fotoLocal) colunas.push(`
       <div style="width:${colW};flex-shrink:0;">
         ${rotulo('Local de Instalação')}
         <img src="${pin.fotoLocal}" style="${boxStyle}">
+        ${obsHtml(pin.obsLocal)}
       </div>`);
   if(pin.fotoView) colunas.push(`
       <div style="width:${colW};flex-shrink:0;">
         ${rotulo('Visualização Esperada')}
         <img src="${pin.fotoView}" style="${boxStyle}">
+        ${obsHtml(pin.obsView)}
       </div>`);
   return pageShell(`
     ${pageHeader('04', `${t.label} — Ponto ${numero}` + (pin.label && pin.label!==t.label ? ' — '+escHtml(pin.label) : ''), true)}
