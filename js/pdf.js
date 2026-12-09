@@ -35,7 +35,7 @@ const MARGEM_DIR_TEXTO = 180;
 const TEXTO_JUST = 'text-align:justify;';
 // Fonte de todo o PDF: Calibri Light/Bold do PC (@font-face 'PdfFonte' em css/style.css) ou Carlito
 const FONTE_PDF = "'PdfFonte','Carlito',sans-serif";
-async function carregarFontesPdf(){
+export async function carregarFontesPdf(){
   try{
     await Promise.all(['300 16px PdfFonte','700 16px PdfFonte','italic 300 16px PdfFonte','16px Carlito','700 16px Carlito','italic 16px Carlito']
       .map(f=>document.fonts.load(f)));
@@ -152,9 +152,11 @@ function pageSumario(){
 // •, -, * ou – viram itens de lista (marcador + recuo); as demais viram parágrafos justificados;
 // linha em branco vira espaço entre blocos.
 const MARCADOR = /^\s*[•\-*–·]\s+/;
-export function textoEstruturado(txt){
+export function textoEstruturado(txt){ return blocosTexto(txt).join(''); }
+// Mesmo texto, um bloco HTML por linha (usado para paginar o Objetivo)
+export function blocosTexto(txt){
   const linhas = String(txt||'').replace(/\r/g,'').split('\n');
-  if(!linhas.some(l=>l.trim())) return `<div style="font-size:20px;color:${COR_TEXTO_REF};">—</div>`;
+  if(!linhas.some(l=>l.trim())) return [`<div style="font-size:20px;color:${COR_TEXTO_REF};">—</div>`];
   const base = `font-size:20px;line-height:1.42;color:${COR_TEXTO_REF};`;
   return linhas.map(l=>{
     if(!l.trim()) return `<div style="height:10px;"></div>`;
@@ -162,7 +164,7 @@ export function textoEstruturado(txt){
     const t = l.trim();
     if(t.endsWith(':') && t.length<=80) return `<div style="${base}font-weight:700;margin:4px 0 8px;">${escHtml(t)}</div>`;
     return `<div style="${base}margin-bottom:8px;${TEXTO_JUST}">${escHtml(t)}</div>`;
-  }).join('');
+  });
 }
 // "Considerações finais" (aba Premissas): fim da página de Premissas, em itálico e entre aspas.
 // Aspas digitadas pelo usuário nas pontas são removidas para não duplicar; vazio → nada.
@@ -172,18 +174,56 @@ export function consideracoesHtml(){
   return `<div style="margin-top:40px;font-size:16.8px;line-height:1.38;color:${COR_TEXTO_REF};font-style:italic;white-space:pre-wrap;${TEXTO_JUST}">“${escHtml(t)}”</div>`;
 }
 
-export function pageObjetivo(){
+// Blocos do Objetivo, em ordem: título "Área a ser Monitorada", linhas do problema, espaço, título
+// "Diretriz da Proposta", linhas da solução. data-titulo marca os títulos (não ficam sozinhos no fim da página).
+function blocosObjetivo(){
+  const tit = (t)=>`<div data-titulo style="font-weight:700;color:${COR_TEXTO_REF};font-size:20px;margin-bottom:10px;">${t}</div>`;
+  return [
+    tit('Área a ser Monitorada:'), ...blocosTexto(state.objetivo.problema),
+    `<div data-espaco style="height:34px;"></div>`,
+    tit('Diretriz da Proposta:'), ...blocosTexto(state.objetivo.solucao),
+  ];
+}
+// Uma página de Objetivo com os blocos dados (padrão: todos); continuação ganha "(continuação)" no título
+export function pageObjetivo(blocos=null, continuacao=false){
   return pageShell(`
-    ${pageHeader('01','Objetivo do Projeto')}
+    ${pageHeader('01','Objetivo do Projeto' + (continuacao ? ' (continuação)' : ''))}
     ${cantoArte()}
     <div data-fluxo lang="pt-BR" style="position:absolute;top:225px;left:114px;right:${MARGEM_DIR_TEXTO}px;bottom:60px;overflow:hidden;"><div data-fluxo-inner>
-      <div style="font-weight:700;color:${COR_TEXTO_REF};font-size:20px;margin-bottom:10px;">Área a ser Monitorada:</div>
-      <div style="margin-bottom:34px;">${textoEstruturado(state.objetivo.problema)}</div>
-      <div style="font-weight:700;color:${COR_TEXTO_REF};font-size:20px;margin-bottom:10px;">Diretriz da Proposta:</div>
-      <div>${textoEstruturado(state.objetivo.solucao)}</div>
+      ${(blocos || blocosObjetivo()).join('')}
     </div></div>
     ${footerBrand()}
   `);
+}
+// Texto do Objetivo que não cabe numa página continua na(s) seguinte(s), sem reduzir a letra.
+// Mede no DOM (root fora da tela): enche cada página bloco a bloco; título nunca fica sozinho no
+// fim da página e espaço em branco no começo da página é descartado. Um bloco maior que a página
+// inteira fica sozinho na página (aí o ajustarFluxo reduz). Retorna o HTML das páginas.
+export function paginarObjetivo(root){
+  const blocos = blocosObjetivo();
+  const div = document.createElement('div');
+  div.innerHTML = pageObjetivo([]);
+  root.appendChild(div);
+  const box = div.querySelector('[data-fluxo]'), inner = box.querySelector('[data-fluxo-inner]');
+  const cabe = ()=> inner.getBoundingClientRect().height <= box.clientHeight + 1;
+  const paginas = []; let atual = [];
+  const molde = document.createElement('div');
+  for(const b of blocos){
+    if(!atual.length && /^<div (data-espaco|style="height:10px)/.test(b)) continue;
+    molde.innerHTML = b; const el = molde.firstElementChild;
+    inner.appendChild(el);
+    if(cabe() || atual.length===0){ atual.push(b); continue; }
+    // não cabe: fecha a página (levando um título órfão para a próxima)
+    inner.removeChild(el);
+    const prox = [];
+    while(atual.length > 1 && /data-titulo|data-espaco|style="height:10px/.test(atual[atual.length-1])) prox.unshift(atual.pop());
+    paginas.push(atual);
+    atual = prox.filter(x=>!/data-espaco|style="height:10px/.test(x)).concat([b]);
+    inner.innerHTML = atual.join('');
+  }
+  if(atual.length) paginas.push(atual);
+  root.removeChild(div);
+  return paginas.map((bl, i)=> pageObjetivo(bl, i>0));
 }
 // Todos os pins de todas as plantas, na ordem da Estrutura: por tipo (EQUIP_TYPES) e, dentro do tipo, pelo número
 function pinsGlobais(){
@@ -596,7 +636,7 @@ export async function gerarPDF(){
   const fichas = await paginasFichas();
   const mapPages = await paginasMapeamento();
   const pages = [
-    pageCapa(), pageSumario(), pageObjetivo(), ...mapPages, pageEstrutura(),
+    pageCapa(), pageSumario(), ...paginarObjetivo(root), ...mapPages, pageEstrutura(),
     ...fichas,
     pagePremissas(), pageEncerramento()
   ];

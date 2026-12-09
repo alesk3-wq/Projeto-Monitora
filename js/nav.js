@@ -1,7 +1,7 @@
 import { TABS } from './constants.js';
 import { state, temVistaAtiva } from './state.js';
 import { tplProjeto } from './tabs/projeto.js';
-import { tplObjetivo } from './tabs/objetivo.js';
+import { tplObjetivo, afterObjetivoRender } from './tabs/objetivo.js';
 import { tplEstrutura } from './tabs/estrutura.js';
 import { tplPlanta, afterPlantaRender, cancelarTraco } from './tabs/planta.js';
 import { destruirMapa } from './tabs/aerea.js';
@@ -59,7 +59,7 @@ export function renderContent(){
   }
   c.classList.toggle('wide', currentTab==='planta');
   if(currentTab==='projeto') c.innerHTML = tplProjeto();
-  else if(currentTab==='objetivo') c.innerHTML = tplObjetivo();
+  else if(currentTab==='objetivo') { c.innerHTML = tplObjetivo(); afterObjetivoRender(); }
   else if(currentTab==='estrutura') c.innerHTML = tplEstrutura();
   else if(currentTab==='planta') { c.innerHTML = tplPlanta(); afterPlantaRender(); if(keep) restaurarRolagem(keep); }
   else if(currentTab==='equipamentos') { c.innerHTML = tplEquipamentos(); afterEquipamentosRender(); }

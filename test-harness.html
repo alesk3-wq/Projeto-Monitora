@@ -405,6 +405,33 @@ try{
     state.plantas = salvo;
   }
 
+  // 9d. Objetivo longo continua na página seguinte (sem reduzir a letra) + contador na aba 01
+  {
+    const PDO = await import('./js/pdf.js');
+    const OB = await import('./js/tabs/objetivo.js');
+    const salvoO = {...state.objetivo};
+    const raiz = document.createElement('div'); raiz.style.cssText='position:absolute;left:-99999px;top:0;'; document.body.appendChild(raiz);
+    state.objetivo.problema = 'Texto curto.'; state.objetivo.solucao = 'Outro curto.';
+    const p1 = PDO.paginarObjetivo(raiz);
+    assert('Objetivo curto: 1 página, sem "(continuação)"', p1.length===1 && !p1[0].includes('continuação') && p1[0].includes('Diretriz da Proposta:'));
+    const par = 'Parágrafo longo de teste para encher a página de objetivo do projeto com bastante texto corrido. '.repeat(4);
+    state.objetivo.problema = Array.from({length:14}, ()=>par).join('\n');
+    state.objetivo.solucao = Array.from({length:6}, (_,i)=>'• Item '+i+' '+par).join('\n');
+    const p2 = PDO.paginarObjetivo(raiz);
+    const tudo = p2.join('');
+    const cabeTodas = p2.every(h=>{ const d=document.createElement('div'); d.innerHTML=h; raiz.appendChild(d);
+      const ok = PDO.ajustarFluxo(d) && !d.querySelector('[data-fluxo-inner]').style.transform; d.remove(); return ok; });
+    assert('Objetivo longo: várias páginas, continuação no título, nada reduzido', p2.length>=2 && p2.slice(1).every(h=>h.includes('Objetivo do Projeto (continuação)')) && cabeTodas);
+    assert('Objetivo longo: todos os parágrafos e itens presentes', (tudo.match(/Parágrafo longo/g)||[]).length===(state.objetivo.problema+state.objetivo.solucao).split('Parágrafo longo').length-1 && tudo.includes('Item 5'));
+    assert('Objetivo longo: título não fica sozinho no fim da página', p2.every(h=>{ const d=document.createElement('div'); d.innerHTML=h; const bl=d.querySelector('[data-fluxo-inner]').children; return !bl[bl.length-1].hasAttribute('data-titulo'); }));
+    window.switchTab('objetivo');
+    const n = await OB.medirPaginasObjetivo();
+    const txt = document.getElementById('paginasObjetivo').textContent;
+    assert('aba 01: contador de caracteres e páginas', n===p2.length && txt.includes(n+' páginas') && document.getElementById('cnt-problema').textContent.includes(state.objetivo.problema.length.toLocaleString('pt-BR')));
+    raiz.remove();
+    Object.assign(state.objetivo, salvoO);
+  }
+
   // 9e. Objetivo com estrutura (lista/subtítulo/parágrafo) e frase fixa nas Premissas
   {
     const PDT = await import('./js/pdf.js');
