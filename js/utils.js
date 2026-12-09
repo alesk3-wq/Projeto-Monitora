@@ -26,6 +26,10 @@ export function typeById(id){ return EQUIP_TYPES.find(t=>t.id===id) || EQUIP_TYP
 export function tipoDoTracado(c){ return (c && c.tipoId) || 'cerca'; }
 // Pin de equipamento (conta, numera, gera ficha) — itens de cenário (portão, poste…) não
 export function ehEquipamento(pin){ return !typeById(pin.tipoId).cenario; }
+// Tipos com soFotoLocal (ex.: Central de Alarme) só têm a foto do local de fixação na ficha — sem "visualização"
+export function soFotoLocal(it){ return !!(it && it.tipoId && typeById(it.tipoId).soFotoLocal); }
+// Ficha completa = todas as fotos que aquele tipo pede
+export function fichaCompleta(it){ return !!it.fotoLocal && (soFotoLocal(it) || !!it.fotoView); }
 
 // Alcance do foco (Bullet/Dome — tipos com ajustaAlcance): fator sobre o comprimento padrão do cone.
 // Mais longe = cone mais comprido e um pouco mais estreito (câmera inclinada para a frente); mais

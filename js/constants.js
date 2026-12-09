@@ -28,7 +28,7 @@ export const EQUIP_TYPES = [
   {id:'poste', label:'Poste', color:'#546E7A', cameraLike:false, cenario:true},
   // Muro / parede: traçado (como a cerca), aberto ou fechado; bloqueia a visão das câmeras (js/visao.js)
   {id:'muro', label:'Muro / Parede', color:'#5E4B8B', cameraLike:false, cenario:true},
-  {id:'central_alarme', label:'Central de Alarme', color:'#F2994A', cameraLike:false},
+  {id:'central_alarme', label:'Central de Alarme', color:'#F2994A', cameraLike:false, soFotoLocal:true},
   {id:'sensor_porta', label:'Sensor de Abertura de Porta', color:'#E60000', cameraLike:false},
   {id:'outro', label:'Outro', color:'#828282', cameraLike:false},
 ];

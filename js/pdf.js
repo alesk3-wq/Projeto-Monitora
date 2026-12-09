@@ -476,7 +476,8 @@ export function pageEquipamento(pin, numero, cropUrl, pl=null, opts={}){
   // Fotos não anexadas não geram quadro vazio. Sem nenhuma foto, o recorte da planta cresce e fica
   // centralizado (700×490, proporção do recorte 500×350); com uma foto, as colunas mantêm a largura
   // do padrão de 3 colunas e só o quadro que falta sai.
-  const soCorte = !pin.fotoLocal && !pin.fotoView;
+  const fotoView = t.soFotoLocal ? null : pin.fotoView; // Central de Alarme: só foto do local de fixação
+  const soCorte = !pin.fotoLocal && !fotoView;
   const corteStyle = soCorte ? boxStyle.replace('height:290px;','height:490px;') : boxStyle;
   const colW = soCorte ? '700px' : `${(PW-128-48)/3}px`;
   const colunas = [`
@@ -488,14 +489,14 @@ export function pageEquipamento(pin, numero, cropUrl, pl=null, opts={}){
       </div>`];
   if(pin.fotoLocal) colunas.push(`
       <div style="width:${colW};flex-shrink:0;">
-        ${rotulo('Local de Instalação')}
+        ${rotulo(t.soFotoLocal ? 'Local de Fixação' : 'Local de Instalação')}
         <img src="${pin.fotoLocal}" style="${boxStyle}">
         ${obsHtml(pin.obsLocal)}
       </div>`);
-  if(pin.fotoView) colunas.push(`
+  if(fotoView) colunas.push(`
       <div style="width:${colW};flex-shrink:0;">
         ${rotulo('Visualização Esperada')}
-        <img src="${pin.fotoView}" style="${boxStyle}">
+        <img src="${fotoView}" style="${boxStyle}">
         ${obsHtml(pin.obsView)}
       </div>`);
   return pageShell(`

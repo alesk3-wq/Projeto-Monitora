@@ -214,6 +214,24 @@ try{
   }
   state.plantas[0].pins.length = nPins; state.estrutura.length = nGrp;
 
+  // 9c. central de alarme: ficha só com foto do local de fixação
+  {
+    const U = await import('./js/utils.js');
+    assert('central no menu Sistema de alarme', C.CATEGORIAS_INSERIR.find(c=>c.label==='Sistema de alarme').tipos.join(',')==='central_alarme,sensor_porta');
+    const cen = {id:'tcen', tipoId:'central_alarme', label:'Central de Alarme', qtd:1, x:6, y:6, fotoLocal:'data:image/png;base64,AA', fotoView:null};
+    assert('central: ficha completa só com foto do local', U.fichaCompleta(cen) && !U.fichaCompleta({...cen, fotoLocal:null}));
+    assert('bullet ainda exige as duas fotos', !U.fichaCompleta({tipoId:'bullet', fotoLocal:'x', fotoView:null}));
+    state.plantas[0].pins.push(cen);
+    window.switchTab('equipamentos');
+    const cards = [...document.querySelectorAll('.card')].filter(c=>c.textContent.includes('Central de Alarme'));
+    assert('central: ficha sem upload de visualização', cards.length===1 && cards[0].querySelectorAll('input[type=file]').length===1 && cards[0].textContent.includes('local de fixação'));
+    const P = await import('./js/pdf.js');
+    const pg = P.pageEquipamento({...cen, fotoView:'data:image/png;base64,BB'}, 1, null, state.plantas[0]);
+    const html = typeof pg==='string' ? pg : pg.outerHTML;
+    assert('central: PDF sem coluna de visualização', html.includes('Local de Fixação') && !html.includes('Visualização Esperada'));
+    state.plantas[0].pins.length = nPins;
+  }
+
   // ---- helpers async (usados daqui em diante) ----
   const frame = ()=>new Promise(r=>{ requestAnimationFrame(()=>r()); setTimeout(r, 50); });
   const waitImg = async ()=>{

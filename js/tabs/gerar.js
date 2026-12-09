@@ -1,5 +1,5 @@
 import { state } from '../state.js';
-import { ehEquipamento } from '../utils.js';
+import { ehEquipamento, fichaCompleta } from '../utils.js';
 import { validarProposta, CHECKS } from '../validacao.js';
 import { resumoEstrutura } from './estrutura.js';
 import { tracadosGlobais } from './equipamentos.js';
@@ -10,7 +10,7 @@ export function tplGerar(){
   const totalPins = allPins.length;
   // fichas = pins de equipamento + traçados (cerca/barreira)
   const allFichas = [...allPins, ...tracadosGlobais().map(t=>t.cerca)];
-  const totalFichas = allFichas.filter(p=>p.fotoLocal && p.fotoView).length;
+  const totalFichas = allFichas.filter(fichaCompleta).length;
   const pend = validarProposta();
   const pendPorCampo = {};
   pend.forEach(p=>{ (pendPorCampo[p.campo] = pendPorCampo[p.campo]||[]).push(p.msg); });

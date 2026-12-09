@@ -1,5 +1,5 @@
 import { state } from './state.js';
-import { ehEquipamento } from './utils.js';
+import { ehEquipamento, fichaCompleta } from './utils.js';
 import { resumoEstrutura } from './tabs/estrutura.js';
 import { tracadosGlobais } from './tabs/equipamentos.js';
 
@@ -21,7 +21,7 @@ export function validarProposta(){
   const { temItens } = resumoEstrutura();
   if(!temItens) pend.push({campo:'estrutura', msg:'Nenhum equipamento na Estrutura (aba 03)'});
   // pins de equipamento e traçados (cerca/barreira) — todos geram ficha; traçados pela mesma fonte das fichas
-  const semFotoIt = it=>!it.fotoLocal || !it.fotoView;
+  const semFotoIt = it=>!fichaCompleta(it);
   const semFoto = state.plantas.reduce((s,pl)=>s+pl.pins.filter(p=>ehEquipamento(p) && semFotoIt(p)).length, 0)
     + tracadosGlobais().map(t=>t.cerca).filter(semFotoIt).length;
   if(semFoto>0) pend.push({campo:'fichas', msg:`${semFoto} equipamento(s)/trecho(s) sem foto do local e/ou da visualização (aba 04)`});

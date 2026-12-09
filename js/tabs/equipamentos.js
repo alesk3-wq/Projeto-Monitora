@@ -56,17 +56,17 @@ function cardFicha(c){
             ${obs('obsCorte')}
           </div>
           <div>
-            <label>Foto do local de instalação</label>
+            <label>Foto do local de ${t.soFotoLocal ? 'fixação' : 'instalação'}</label>
             <input type="file" accept="image/*" onchange="${c.fotoJs('fotoLocal')}" style="margin-bottom:8px;">
             ${it.fotoLocal ? `<img src="${it.fotoLocal}" style="width:100%;height:110px;object-fit:cover;border-radius:8px;">` : ''}
             ${obs('obsLocal')}
           </div>
-          <div>
+          ${t.soFotoLocal ? '' : `<div>
             <label>Foto do que o equipamento vai visualizar</label>
             <input type="file" accept="image/*" onchange="${c.fotoJs('fotoView')}" style="margin-bottom:8px;">
             ${it.fotoView ? `<img src="${it.fotoView}" style="width:100%;height:110px;object-fit:cover;border-radius:8px;">` : ''}
             ${obs('obsView')}
-          </div>
+          </div>`}
         </div>
       </div>
     `;
