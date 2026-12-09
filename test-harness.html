@@ -229,6 +229,16 @@ try{
     const pg = P.pageEquipamento({...cen, fotoView:'data:image/png;base64,BB'}, 1, null, state.plantas[0]);
     const html = typeof pg==='string' ? pg : pg.outerHTML;
     assert('central: PDF sem coluna de visualização', html.includes('Local de Fixação') && !html.includes('Visualização Esperada'));
+    // ✕ remove a foto da ficha
+    {
+      const card = [...document.querySelectorAll('.card')].find(c=>c.textContent.includes('Central de Alarme'));
+      const bx = card.querySelector('.btn-remover-foto');
+      const cf0 = window.confirm; window.confirm = ()=>true;
+      bx && bx.click();
+      window.confirm = cf0;
+      const card2 = [...document.querySelectorAll('.card')].find(c=>c.textContent.includes('Central de Alarme'));
+      assert('ficha: ✕ remove a foto e some', !!bx && !cen.fotoLocal && !card2.querySelector('.btn-remover-foto'));
+    }
     state.plantas[0].pins.length = nPins;
   }
 

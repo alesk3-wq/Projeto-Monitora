@@ -34,6 +34,11 @@ export function setObsFicha(chave, campo, valor){
 // sliderMax, onSlider (JS do onchange), fotoJs(campo) (JS do onchange do upload), extraCorte (HTML)}
 function cardFicha(c){
   const it = c.item, t = typeById(c.tipoId);
+  // upload + ✕ para remover a foto (só aparece quando há foto)
+  const inputFoto = (campo)=> `<div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">
+            <input type="file" accept="image/*" onchange="${c.fotoJs(campo)}" style="flex:1;min-width:0;">
+            ${it[campo] ? `<button type="button" class="btn-remover-foto" title="Remover foto" onclick="removerFotoFicha('${c.chave}', '${campo}')" style="flex-shrink:0;width:28px;height:28px;border-radius:50%;border:1px solid #E3E8EF;background:#fff;color:#C0392B;font-weight:700;cursor:pointer;line-height:1;">✕</button>` : ''}
+          </div>`;
   const obs = (campo)=> obsTextarea(c.chave, `obs-${c.chave.replace(/:/g,'-')}-${campo}`, campo, it[campo]);
   return `
       <div class="card">
@@ -57,13 +62,13 @@ function cardFicha(c){
           </div>
           <div>
             <label>Foto do local de ${t.soFotoLocal ? 'fixação' : 'instalação'}</label>
-            <input type="file" accept="image/*" onchange="${c.fotoJs('fotoLocal')}" style="margin-bottom:8px;">
+            ${inputFoto('fotoLocal')}
             ${it.fotoLocal ? `<img src="${it.fotoLocal}" style="width:100%;height:110px;object-fit:cover;border-radius:8px;">` : ''}
             ${obs('obsLocal')}
           </div>
           ${t.soFotoLocal ? '' : `<div>
             <label>Foto do que o equipamento vai visualizar</label>
-            <input type="file" accept="image/*" onchange="${c.fotoJs('fotoView')}" style="margin-bottom:8px;">
+            ${inputFoto('fotoView')}
             ${it.fotoView ? `<img src="${it.fotoView}" style="width:100%;height:110px;object-fit:cover;border-radius:8px;">` : ''}
             ${obs('obsView')}
           </div>`}
@@ -110,6 +115,14 @@ export async function handleFotoFicha(e, chave, field){
   const f = e.target.files[0]; if(!f) return;
   const it = itemDaFicha(chave); if(!it) return;
   it[field] = await fileToDataURL(f);
+  renderContent();
+}
+
+// Remove a foto de uma ficha (botão ✕ ao lado do upload)
+export function removerFotoFicha(chave, field){
+  const it = itemDaFicha(chave); if(!it || !it[field]) return;
+  if(!confirm('Remover esta foto da ficha?')) return;
+  it[field] = null;
   renderContent();
 }
 

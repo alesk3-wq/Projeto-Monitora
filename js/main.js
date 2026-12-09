@@ -8,7 +8,7 @@ import { toggleMenuInserir, handlePlantaUpload, zoomPlanta, resetZoom, liveUpdat
 import { selectAerea, addAerea, removeAerea, toggleMenuEquip, selectRef, criarRefNoClique, removeRef, trocarImagemAerea, cancelarTrocaImagem, buscarLocal, irParaResultado, capturarMapa } from './tabs/aerea.js';
 import { selectAreaCat, setAreaCat, removeArea } from './tabs/areas.js';
 import { setEtiquetaTexto, removeEtiqueta } from './tabs/etiquetas.js';
-import { handleEquipPhoto, handleFotoFicha, setCropFrac, setCropFracTracado, setObsFicha } from './tabs/equipamentos.js';
+import { handleEquipPhoto, handleFotoFicha, removerFotoFicha, setCropFrac, setCropFracTracado, setObsFicha } from './tabs/equipamentos.js';
 import { addPremissa, removePremissa, addPremissasPadrao } from './tabs/premissas.js';
 import { gerarPDF, solicitarGerarPDF } from './pdf.js';
 
@@ -24,7 +24,7 @@ Object.assign(window, {
   selectAerea, addAerea, removeAerea, toggleMenuEquip, selectRef, criarRefNoClique, removeRef, trocarImagemAerea, cancelarTrocaImagem, buscarLocal, irParaResultado, capturarMapa,
   selectAreaCat, setAreaCat, removeArea,
   setEtiquetaTexto, removeEtiqueta,
-  handleEquipPhoto, handleFotoFicha, setCropFrac, setCropFracTracado, setObsFicha,
+  handleEquipPhoto, handleFotoFicha, removerFotoFicha, setCropFrac, setCropFracTracado, setObsFicha,
   addPremissa, removePremissa, addPremissasPadrao,
   gerarPDF, solicitarGerarPDF,
 });
